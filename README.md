@@ -7,7 +7,7 @@ Offline-verktyg för **anmälan om driftstörning** som följer den godkända Wo
 
 1. Ladda ner `driftstorning-anmalan.html` och öppna den i en webbläsare (dubbelklicka). Ingen internetanslutning behövs – allt (formulär, mall, logotyp och PDF-generator) är inbäddat i filen.
 2. Fyll i formuläret. Utkastet sparas automatiskt i webbläsaren.
-3. Klicka **Ladda ner PDF**. Filen döps automatiskt enligt mallens regel – anläggningens namn och datum, t.ex. `aseda-skola_20260311.pdf`.
+3. Klicka **Ladda ner PDF**. Filen döps automatiskt enligt mallens regel – anläggningens namn och datum – plus alltid ett unikt klockslag så att nedladdningar aldrig krockar i cache, t.ex. `aseda-skola_20260311_143022.pdf` (vid samma namn inom samma sekund läggs `-2`, `-3` … till).
 4. Maila PDF:en till tekniska.avdelningen@uppvidinge.se och döp även mailet till anläggningens namn och datum (samma regel står i notisen i mallen).
 
 ## Vad PDF:en innehåller (samma som mallen)
@@ -35,7 +35,7 @@ Importerade mallar sparas lokalt i webbläsaren och kan tas bort igen. Originalm
   "logo": "base64-jpeg (valfritt)",
   "headerDate": true,
   "footerBar": { "color": [0.412, 0.573, 0.345], "text": "sidfot" },
-  "fileName": "{anlaggning}_{datum}",
+  "fileName": "{anlaggning}_{datum}_{tid}",
   "blocks": [
     { "type": "table", "columns": [0.58, 0.42], "rows": [
       [ { "label": "Anläggningens", "key": "anlaggning", "type": "text" } ]
@@ -49,4 +49,4 @@ Importerade mallar sparas lokalt i webbläsaren och kan tas bort igen. Originalm
 }
 ```
 
-Fälttyper: `text`, `textarea`. `prefill` förifyller ett fält, `readonly` låser det, `minHeightPt` sätter minsta radhöjd i PDF:en.
+Fälttyper: `text`, `textarea`. `prefill` förifyller ett fält, `readonly` låser det, `minHeightPt` sätter minsta radhöjd i PDF:en. Filnamnsmönstret stöder `{anlaggning}`, `{datum}` (YYYYMMDD) och `{tid}` (HHMMSS, alltid unikt per skapande).

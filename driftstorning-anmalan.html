@@ -55,7 +55,7 @@
     <button id="btnDelete" type="button" class="danger">Ta bort vald importerad mall</button>
     <input type="file" id="fileImport" accept=".json,application/json" style="display:none">
   </div>
-  <p class="help">Den enda inbyggda mallen är den godkända originalmallen. Vill du använda en annan godkänd mall importerar du den som JSON (formatet visas av "Exportera mall som JSON"). Utkast sparas automatiskt i webbläsaren.</p>
+  <p class="help">Den enda inbyggda mallen är den godkända originalmallen. Vill du använda en annan godkänd mall importerar du den som JSON (formatet visas av "Exportera mall som JSON"). Utkast sparas automatiskt i webbläsaren. Varje PDF får ett unikt klockslag i filnamnet (t.ex. <em>aseda-skola_20260311_143022.pdf</em>) så att nedladdningar aldrig krockar i cache.</p>
   <div id="status"></div>
   <form id="form" autocomplete="off"></form>
   <footer>Alla uppgifter sparas bara lokalt i din webbläsare. Ingen data skickas någonstans.</footer>
@@ -80,7 +80,7 @@ var BUILTIN_TEMPLATES = [
     logo: LOGO_B64,
     headerDate: true,
     footerBar: { color: [0.412, 0.573, 0.345], text: "uppvidinge.se / info@uppvidinge.se / 0474-470 00" },
-    fileName: "{anlaggning}_{datum}",
+    fileName: "{anlaggning}_{datum}_{tid}",
     blocks: [
       { type: "table", columns: [5155 / 8895, 3740 / 8895], rows: [
         [ { label: "Verksamhetsutövare", key: "verksamhetsutovare", prefill: "Uppvidinge kommun, Samhällsserviceförvaltningen", readonly: true },
@@ -419,12 +419,17 @@ function slug(s){
   return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 }
+function pad2(n){ return ("0" + n).slice(-2); }
 function fileNameFor(template, values){
-  var pattern = template.fileName || "{anlaggning}_{datum}";
+  var pattern = template.fileName || "{anlaggning}_{datum}_{tid}";
+  var now = new Date();
+  var today = now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate());
   var m = String(values.storningsdatum || values.datum || "").match(/\d{4}-\d{2}-\d{2}/);
-  var datum = m ? m[0].replace(/-/g, "") : new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  var datum = m ? m[0].replace(/-/g, "") : today;
+  var tid = pad2(now.getHours()) + pad2(now.getMinutes()) + pad2(now.getSeconds());
   var name = pattern.replace(/\{(\w+)\}/g, function(mm, k){
     if (k === "datum") return datum;
+    if (k === "tid") return tid;
     return slug(values[k]) || "anlaggning";
   });
   return name + ".pdf";
@@ -559,11 +564,17 @@ function fileNameFor(template, values){
       if (b.type === "table" && !Array.isArray(b.rows)) throw new Error('Tabellblock saknar "rows".');
     });
   }
+  var usedNames = {};
+  function uniqueName(base){
+    var n = usedNames[base] || 0;
+    usedNames[base] = n + 1;
+    return n === 0 ? base : base.replace(/\.pdf$/i, "-" + (n + 1) + ".pdf");
+  }
   function makePdf(){
     var t = currentTemplate();
     var vals = collectValues();
     var bytes = buildPDF(t, vals);
-    var name = fileNameFor(t, vals);
+    var name = uniqueName(fileNameFor(t, vals));
     setStatus("PDF skapad: " + name + " (" + bytes.length + " byte)", "ok");
     return { bytes: bytes, name: name };
   }
