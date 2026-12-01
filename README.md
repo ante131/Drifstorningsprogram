@@ -21,14 +21,13 @@ Offline-verktyg för **anmälan om driftstörning** som följer den godkända Wo
 
 ## Byta till en annan godkänd mall – direkt i sidan
 
-Den enda inbyggda mallen är den godkända originalmallen. Nya godkända mallar sköts **direkt i sidan**, ingen filuppladdning behövs:
+Den enda inbyggda mallen är den godkända originalmallen. Nya godkända mallar sköts **direkt i sidan** – helt offline, ingen uppladdning till någon annan tjänst:
 
-1. Klicka **Hantera mallar direkt i sidan…** – redigeraren öppnas förifylld med aktiv mall (JSON).
-2. Klistra in eller redigera mall-JSON (formatet visas av *Exportera mall som JSON*).
-3. **Kontrollera JSON** validerar, **Spara som ny mall** sparar den i webbläsaren (localStorage) och aktiverar den direkt.
-4. Välj en importerad mall i rullgardinen och använd **Uppdatera vald importerad mall** för att ändra den.
+1. Klicka **Ladda upp Word/PDF-mall…** och välj en `.docx`- eller `.pdf`-fil. Sidan konverterar filen till mall-JSON automatiskt (docx packas upp direkt i webbläsaren; PDF läses med ett inbäddat pdf.js), sparar mallen i webbläsaren och aktiverar den. Den genererade JSON:en visas samtidigt i redigeraren så du kan granska/justera innan du använder den.
+2. Alternativt hanterar du JSON direkt: **Hantera mallar direkt i sidan…** öppnar redigeraren förifylld med aktiv mall; **Kontrollera JSON** validerar, **Spara som ny mall** sparar i localStorage och aktiverar direkt, **Uppdatera vald importerad mall** ändrar en befintlig importerad mall.
+3. *Importera mall från JSON-fil* och *Exportera mall som JSON* finns kvar som komplement.
 
-Som komplement går det också att importera en mall från JSON-fil (*Importera mall från fil*). Importerade mallar sparas lokalt i webbläsaren, syns i rullgardinen direkt och kan tas bort igen. Den godkända originalmallen kan inte ändras eller tas bort.
+Importerade mallar sparas lokalt i webbläsaren, syns i rullgardinen direkt och kan tas bort igen. Den godkända originalmallen kan inte ändras eller tas bort.
 
 ## Mallformat (JSON)
 
