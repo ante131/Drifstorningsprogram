@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Driftstörningsanmälan – offline-verktyg</title>
+<style>
+  :root{ --border:#8a8a8a; --accent:#1f4e79; }
+  *{ box-sizing:border-box; }
+  body{ font-family:"Segoe UI", Arial, Helvetica, sans-serif; margin:0; background:#f2f4f7; color:#1a1a1a; }
+  header{ background:var(--accent); color:#fff; padding:14px 20px; }
+  header h1{ margin:0; font-size:20px; }
+  header p{ margin:4px 0 0; font-size:13px; opacity:.92; }
+  main{ max-width:960px; margin:16px auto; padding:0 16px 40px; }
+  .toolbar{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:#fff; border:1px solid #d5dbe3; padding:10px 12px; border-radius:8px; margin-bottom:10px; }
+  .toolbar label{ font-weight:600; font-size:13px; }
+  select{ padding:6px 8px; border:1px solid #b9c2cd; border-radius:6px; background:#fff; font:inherit; font-size:13px; max-width:100%; }
+  button{ padding:7px 14px; border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:6px; cursor:pointer; font:inherit; font-size:13px; }
+  button.secondary{ background:#fff; color:var(--accent); }
+  button.danger{ border-color:#a33; background:#fff; color:#a33; }
+  button:hover{ filter:brightness(1.1); }
+  .help{ font-size:12px; color:#666; margin:0 2px 12px; }
+  .info{ background:#fff8e1; border:1px solid #e8d48a; border-radius:8px; padding:10px 12px; font-size:13px; margin-bottom:12px; }
+  #status{ font-size:13px; margin:8px 2px; min-height:18px; }
+  #status.ok{ color:#1c7c34; } #status.err{ color:#b00020; }
+  form{ background:#fff; border:1px solid #d5dbe3; border-radius:8px; padding:18px; }
+  h2.doc-title{ text-align:center; font-size:22px; margin:4px 0 16px; }
+  h3.section{ font-size:15px; margin:18px 0 6px; }
+  table.doc{ width:100%; border-collapse:collapse; margin-bottom:6px; }
+  table.doc td{ border:1px solid var(--border); padding:6px 8px; vertical-align:top; }
+  .flabel{ font-weight:700; font-size:12px; display:block; margin-bottom:3px; }
+  .flabel .req{ color:#b00020; }
+  input[type=text], input[type=email], input[type=tel], input[type=datetime-local], input[type=date], textarea{ width:100%; border:1px solid #c3ccd6; border-radius:4px; padding:5px 7px; font:inherit; font-size:13px; background:#fff; }
+  textarea{ resize:vertical; }
+  input[readonly]{ background:#f0f0f0; color:#444; }
+  td.missing input, td.missing textarea{ border-color:#b00020; background:#fff5f5; }
+  .hint{ font-size:12px; color:#666; margin-top:3px; }
+  footer{ text-align:center; font-size:12px; color:#777; margin-top:18px; }
+  @media print{ .toolbar,.info,#status,footer,.help{ display:none; } body{ background:#fff; } form{ border:none; padding:0; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Driftstörningsanmälan</h1>
+  <p>Offline-verktyg – fyll i formuläret enligt mallen och ladda ner resultatet som PDF. Fungerar helt utan internetanslutning.</p>
+</header>
+<main>
+  <div class="toolbar">
+    <label for="mallval">Mall:</label>
+    <select id="mallval"></select>
+    <button id="btnPdf" type="button">Ladda ner PDF</button>
+    <button id="btnPreview" type="button" class="secondary">Förhandsgranska PDF</button>
+    <button id="btnClear" type="button" class="secondary">Rensa formulär</button>
+    <button id="btnImport" type="button" class="secondary">Importera mall (JSON)…</button>
+    <button id="btnExport" type="button" class="secondary">Exportera mall som JSON</button>
+    <button id="btnDelete" type="button" class="danger">Ta bort vald mall</button>
+    <input type="file" id="fileImport" accept=".json,application/json" style="display:none">
+  </div>
+  <p class="help">Byt mall i rullgardinsmenyn. En egen mall kan importeras som JSON-fil (exportera en befintlig mall för att se formatet). Utkast sparas automatiskt i webbläsaren.</p>
+  <div class="info" id="infoBox"><span id="infoText"></span></div>
+  <div id="status"></div>
+  <form id="form" autocomplete="off"></form>
+  <footer>Alla uppgifter sparas bara lokalt i din webbläsare. Ingen data skickas någonstans.</footer>
+</main>
+
+<script id="pdf-engine">
+"use strict";
+/* =====================================================================
+   Del 1 (ren, utan DOM): mallar + minimal PDF-generator (A4, Helvetica,
+   WinAnsiEncoding -> å/ä/ö fungerar). Allt inbäddat = fungerar offline.
+   ===================================================================== */
+
+var BUILTIN_TEMPLATES = [
+  {
+    id: "uppvidinge-driftstorning",
+    name: "Anmälan om driftstörning – Uppvidinge kommun (originalmall)",
+    title: "Anmälan om driftstörning",
+    info: "Filen döps automatiskt till anläggningens namn och datum (t.ex. anmalan-om-driftstorning_skolan-aas_2026-03-11.pdf). Maila sedan PDF:en till tekniska.avdelningen@uppvidinge.se och döp även mailet till anläggningens namn och datum.",
+    footer: "uppvidinge.se / info@uppvidinge.se / 0474-470 00",
+    fileName: "anmalan-om-driftstorning_{anlaggning}_{datum}",
+    blocks: [
+      { type: "table", columns: [0.55, 0.45], rows: [
+        [ { label: "Verksamhetsutövare", key: "verksamhetsutovare", prefill: "Uppvidinge kommun, Samhällsserviceförvaltningen", readonly: true },
+          { label: "Anläggningens namn", key: "anlaggning", type: "text", required: true } ],
+        [ { label: "Kontaktperson och uppgiftslämnare", key: "kontaktperson", type: "text" },
+          { label: "Datum och klockslag för störningen/incidenten", key: "storningsdatum", type: "datetime-local" } ],
+        [ { label: "e-post", key: "epost", type: "email" },
+          { label: "Telefon", key: "telefon", type: "tel" } ]
+      ]},
+      { type: "heading", text: "Beskrivning av driftstörningen" },
+      { type: "table", columns: [1], rows: [
+        [ { key: "beskrivning", type: "textarea", minRows: 6, placeholder: "Beskriv vad som har hänt, var och när …", required: true } ],
+        [ { label: "Orsak", key: "orsak", type: "textarea", minRows: 2 } ],
+        [ { label: "Första insats för att begränsa skada eller olägenhet för människors hälsa och miljö", key: "forsta_insats", type: "textarea", minRows: 3 } ],
+        [ { label: "Eventuell skada orsakad av driftstörningen", key: "skada", type: "textarea", minRows: 2 } ],
+        [ { label: "Förslag på åtgärd, förebyggande/korrigerande", key: "atgard", type: "textarea", minRows: 2 } ],
+        [ { label: "När kommer åtgärd att vara genomförd", key: "atgard_nar", type: "text" } ],
+        [ { label: "Ansvarig för åtgärden", key: "ansvarig", type: "text" } ]
+      ]}
+    ]
+  },
+  {
+    id: "generell-driftstorning",
+    name: "Anmälan om driftstörning – generell mall",
+    title: "Anmälan om driftstörning",
+    info: "Generell mall. Byt till kommunens originalmall i rullgardinsmenyn, eller importera en egen mall som JSON-fil.",
+    footer: "",
+    fileName: "driftstorning_{anlaggning}_{datum}",
+    blocks: [
+      { type: "table", columns: [0.5, 0.5], rows: [
+        [ { label: "Verksamhetsutövare / organisation", key: "verksamhetsutovare", type: "text" },
+          { label: "Anläggningens namn", key: "anlaggning", type: "text", required: true } ],
+        [ { label: "Kontaktperson och uppgiftslämnare", key: "kontaktperson", type: "text" },
+          { label: "Datum och klockslag för störningen/incidenten", key: "storningsdatum", type: "datetime-local" } ],
+        [ { label: "e-post", key: "epost", type: "email" },
+          { label: "Telefon", key: "telefon", type: "tel" } ]
+      ]},
+      { type: "heading", text: "Beskrivning av driftstörningen" },
+      { type: "table", columns: [1], rows: [
+        [ { key: "beskrivning", type: "textarea", minRows: 5, required: true } ],
+        [ { label: "Orsak", key: "orsak", type: "textarea", minRows: 2 } ],
+        [ { label: "Åtgärder som vidtagits / planeras", key: "atgard", type: "textarea", minRows: 2 } ],
+        [ { label: "Ansvarig för åtgärden", key: "ansvarig", type: "text" } ]
+      ]}
+    ]
+  }
+];
+
+/* ---- CP1252 (WinAnsi) kodning ---- */
+var CP1252_HIGH = { 8364:"€",8218:"‚",402:"ƒ",8222:"„",8230:"…",8224:"†",8225:"‡",710:"ˆ",8240:"‰",352:"Š",8249:"‹",338:"Œ",381:"Ž",8216:"‘",8217:"’",8220:"“",8221:"”",8226:"•",8211:"–",8212:"—",732:"˜",8482:"™",353:"š",8250:"›",339:"œ",382:"ž",376:"Ÿ" };
+var CP1252_REV = {};
+(function(){ for (var k in CP1252_HIGH) CP1252_REV[CP1252_HIGH[k]] = parseInt(k, 10); })();
+function encodeCP1252(str){
+  var out = [];
+  for (var i = 0; i < str.length; i++){
+    var ch = str[i];
+    var cp = ch.codePointAt(0);
+    if (cp > 0xFFFF) { out.push(0x3F); continue; } /* ersätt emoji etc. med ? */
+    if (cp < 0x80) out.push(cp);
+    else if (cp >= 0xA0 && cp <= 0xFF) out.push(cp);
+    else if (CP1252_REV[ch] !== undefined) out.push(CP1252_REV[ch]);
+    else out.push(0x3F);
+  }
+  return out;
+}
+function pdfEscape(bytes){
+  var out = [];
+  for (var i = 0; i < bytes.length; i++){
+    var b = bytes[i];
+    if (b === 0x28 || b === 0x29 || b === 0x5C) out.push(0x5C);
+    out.push(b);
+  }
+  return out;
+}
+
+/* ---- Breddtabeller (AFM, koder 32..126) ---- */
+var HELV = [
+  278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,
+  556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,
+  1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,
+  667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,
+  333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,
+  556,556,333,500,278,556,500,722,500,500,500,334,260,334,584 ];
+var HELVB = [
+  278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,333,
+  556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,
+  975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,
+  667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,
+  333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,
+  611,611,389,556,333,611,556,778,556,556,500,389,280,389,584 ];
+function charW(font, cp){
+  var tab = font === "F2" ? HELVB : HELV;
+  if (cp >= 32 && cp <= 126) return tab[cp - 32];
+  var base = String.fromCodePoint(cp).normalize("NFD").charCodeAt(0); /* å->a, é->e … */
+  if (base >= 32 && base <= 126) return tab[base - 32];
+  if (CP1252_REV[String.fromCodePoint(cp)] !== undefined) return 300;
+  return 556;
+}
+function textWidth(font, size, str){
+  var w = 0;
+  for (var i = 0; i < str.length; i++){
+    var cp = str.codePointAt(i);
+    if (cp > 0xFFFF) i++;
+    w += charW(font, cp);
+  }
+  return w / 1000 * size;
+}
+
+/* ---- Minimal PDF-skrivare ---- */
+function f2(n){ return (Math.round(n * 100) / 100).toFixed(2); }
+function MiniPDF(){ this.pages = []; this.cur = null; this.font = "F1"; this.size = 10; }
+MiniPDF.prototype.addPage = function(){ this.cur = []; this.pages.push(this.cur); };
+MiniPDF.prototype.op = function(s){ this.cur.push(s); };
+MiniPDF.prototype.setFont = function(f, s){ this.font = f; this.size = s; this.op("/" + f + " " + f2(s) + " Tf"); };
+MiniPDF.prototype.setLineWidth = function(w){ this.op(f2(w) + " w"); };
+MiniPDF.prototype.text = function(x, y, str){
+  var bytes = pdfEscape(encodeCP1252(String(str)));
+  var bs = "";
+  for (var i = 0; i < bytes.length; i++) bs += String.fromCharCode(bytes[i]);
+  this.op("BT /" + this.font + " " + f2(this.size) + " Tf " + f2(x) + " " + f2(y) + " Td (" + bs + ") Tj ET");
+};
+MiniPDF.prototype.line = function(x1, y1, x2, y2){ this.op(f2(x1) + " " + f2(y1) + " m " + f2(x2) + " " + f2(y2) + " l S"); };
+MiniPDF.prototype.rect = function(x, y, w, h){ this.op(f2(x) + " " + f2(y) + " " + f2(w) + " " + f2(h) + " re S"); };
+MiniPDF.prototype.wrap = function(str, font, size, maxW){
+  var out = [];
+  var paras = String(str == null ? "" : str).split("\n");
+  for (var p = 0; p < paras.length; p++){
+    var words = paras[p].split(" ");
+    var line = "";
+    for (var i = 0; i < words.length; i++){
+      var w = words[i];
+      if (w === "") continue;
+      var cand = line ? line + " " + w : w;
+      if (line && textWidth(font, size, cand) > maxW){
+        out.push(line);
+        line = "";
+        cand = w;
+      }
+      if (!line && textWidth(font, size, w) > maxW){ /* hårdbryt långt ord */
+        var cur = "";
+        for (var j = 0; j < w.length; j++){
+          if (textWidth(font, size, cur + w[j]) <= maxW) cur += w[j];
+          else { out.push(cur); cur = w[j]; }
+        }
+        line = cur;
+      } else line = cand;
+    }
+    out.push(line);
+  }
+  return out;
+};
+
+function buildPDFFile(pageStreams){
+  var A = [];
+  function put(b){ A.push(b & 0xFF); }
+  function puts(s){ for (var i = 0; i < s.length; i++) put(s.charCodeAt(i)); }
+  puts("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+  var n = pageStreams.length;
+  var totalObjs = 4 + n * 2;
+  var objOffsets = [0];
+  function beginObj(num){ objOffsets[num] = A.length; puts(num + " 0 obj\n"); }
+  function endObj(){ puts("\nendobj\n"); }
+  beginObj(1); puts("<< /Type /Catalog /Pages 2 0 R >>"); endObj();
+  beginObj(2);
+  var kids = "";
+  for (var i = 0; i < n; i++) kids += (5 + i * 2) + " 0 R ";
+  puts("<< /Type /Pages /Kids [" + kids + "] /Count " + n + " >>"); endObj();
+  beginObj(3); puts("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"); endObj();
+  beginObj(4); puts("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"); endObj();
+  for (var p = 0; p < n; p++){
+    beginObj(5 + p * 2);
+    puts("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + (6 + p * 2) + " 0 R >>");
+    endObj();
+    var stream = pageStreams[p];
+    beginObj(6 + p * 2);
+    puts("<< /Length " + stream.length + " >>\nstream\n");
+    puts(stream);
+    puts("\nendstream");
+    endObj();
+  }
+  var xrefPos = A.length;
+  var xref = "xref\n0 " + (totalObjs + 1) + "\n";
+  xref += "0000000000 65535 f \n";
+  for (var o = 1; o <= totalObjs; o++) xref += ("0000000000" + objOffsets[o]).slice(-10) + " 00000 n \n";
+  puts(xref);
+  puts("trailer\n<< /Size " + (totalObjs + 1) + " /Root 1 0 R >>\nstartxref\n" + xrefPos + "\n%%EOF\n");
+  return new Uint8Array(A);
+}
+
+/* ---- Rendera mall + värden till PDF (A4) ---- */
+var PAGE_W = 595.28, PAGE_H = 841.89, MARGIN = 48;
+function formatValue(cell, v){
+  v = String(v == null ? "" : v);
+  if (cell.type === "datetime-local") v = v.replace("T", " ");
+  return v;
+}
+function cellLayout(pdf, cell, colW, values, LH, PAD, LABEL_SZ, VAL_SZ){
+  var innerW = colW - 2 * PAD;
+  var label = cell.label || "";
+  var raw = cell.readonly ? (cell.prefill || "")
+        : (cell.key && values[cell.key] != null && values[cell.key] !== "" ? values[cell.key] : (cell.prefill || ""));
+  var val = formatValue(cell, raw);
+  var h = PAD;
+  if (label){ var ll = pdf.wrap(label, "F2", LABEL_SZ, innerW); h += ll.length * LH + 1; }
+  if (val){ var vl = pdf.wrap(val, "F1", VAL_SZ, innerW); h += vl.length * LH; }
+  h += PAD;
+  if (cell.type === "textarea" && cell.minRows) h = Math.max(h, 2 * PAD + cell.minRows * LH);
+  if (cell.minHeight) h = Math.max(h, cell.minHeight);
+  return { h: h, label: label, val: val };
+}
+function drawCell(pdf, x, yTop, colW, cell, lay, LH, PAD, LABEL_SZ, VAL_SZ){
+  pdf.rect(x, yTop - lay.h, colW, lay.h);
+  var cy = yTop - PAD - LABEL_SZ + 2;
+  if (lay.label){
+    pdf.setFont("F2", LABEL_SZ);
+    var ll = pdf.wrap(lay.label, "F2", LABEL_SZ, colW - 2 * PAD);
+    for (var i = 0; i < ll.length; i++){ pdf.text(x + PAD, cy, ll[i]); cy -= LH; }
+    cy -= 1;
+  }
+  if (lay.val){
+    pdf.setFont("F1", VAL_SZ);
+    var vl = pdf.wrap(lay.val, "F1", VAL_SZ, colW - 2 * PAD);
+    for (var j = 0; j < vl.length; j++){ pdf.text(x + PAD, cy, vl[j]); cy -= LH; }
+  }
+}
+function buildPDF(template, values){
+  var pdf = new MiniPDF();
+  var CW = PAGE_W - 2 * MARGIN;
+  var LH = 12.5, PAD = 6, LABEL_SZ = 9, VAL_SZ = 10;
+  var y = 0;
+  function newPage(){ pdf.addPage(); pdf.setLineWidth(0.6); y = PAGE_H - MARGIN; }
+  function ensure(space){ if (y - space < MARGIN + 26) newPage(); }
+  newPage();
+  var title = template.title || "Anmälan";
+  pdf.setFont("F2", 16);
+  pdf.text((PAGE_W - textWidth("F2", 16, title)) / 2, y - 14, title);
+  y -= 22;
+  pdf.line(MARGIN, y, PAGE_W - MARGIN, y);
+  y -= 14;
+  var blocks = template.blocks || [];
+  for (var b = 0; b < blocks.length; b++){
+    var block = blocks[b];
+    if (block.type === "heading"){
+      ensure(36);
+      y -= 6;
+      pdf.setFont("F2", 12.5);
+      pdf.text(MARGIN, y - 10, block.text || "");
+      y -= 26;
+    } else if (block.type === "table"){
+      var cols = block.columns || block.rows[0].map(function(){ return 1; });
+      var sum = cols.reduce(function(a, c){ return a + c; }, 0);
+      var colWs = cols.map(function(c){ return CW * c / sum; });
+      for (var r = 0; r < block.rows.length; r++){
+        var row = block.rows[r];
+        var lays = row.map(function(cell, i){ return cellLayout(pdf, cell, colWs[i] || CW, values, LH, PAD, LABEL_SZ, VAL_SZ); });
+        var rowH = 0;
+        for (var k = 0; k < lays.length; k++) rowH = Math.max(rowH, lays[k].h);
+        ensure(rowH);
+        var x = MARGIN;
+        for (var c2 = 0; c2 < row.length; c2++){
+          drawCell(pdf, x, y, colWs[c2], row[c2], lays[c2], LH, PAD, LABEL_SZ, VAL_SZ);
+          x += colWs[c2];
+        }
+        y -= rowH;
+      }
+      y -= 8;
+    }
+  }
+  var n = pdf.pages.length;
+  for (var pg = 0; pg < n; pg++){
+    pdf.cur = pdf.pages[pg];
+    pdf.setLineWidth(0.6);
+    pdf.line(MARGIN, MARGIN + 18, PAGE_W - MARGIN, MARGIN + 18);
+    var ftxt = template.footer || "";
+    if (ftxt){
+      pdf.setFont("F1", 8);
+      pdf.text(MARGIN + (CW - textWidth("F1", 8, ftxt)) / 2, MARGIN + 8, ftxt);
+    }
+    var pn = "Sida " + (pg + 1) + " av " + n;
+    pdf.setFont("F1", 8);
+    pdf.text(PAGE_W - MARGIN - textWidth("F1", 8, pn), MARGIN + 8, pn);
+  }
+  var streams = pdf.pages.map(function(ops){ return ops.join("\n") + "\n"; });
+  return buildPDFFile(streams);
+}
+
+/* ---- Filnamn enligt mallens regel: anläggningens namn + datum ---- */
+function slug(s){
+  return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+function fileNameFor(template, values){
+  var pattern = template.fileName || "anmalan_{anlaggning}_{datum}";
+  var datum = String(values.datum || values.storningsdatum || "").slice(0, 10) || new Date().toISOString().slice(0, 10);
+  var name = pattern.replace(/\{(\w+)\}/g, function(m, k){
+    if (k === "datum") return datum.replace(/-/g, "") || datum;
+    var v = slug(values[k]);
+    return v || "anlaggning";
+  });
+  return name + ".pdf";
+}
+</script>
+
+<script id="ui">
+"use strict";
+/* =====================================================================
+   Del 2 (DOM): formulär, mallhantering, utkast, PDF-nedladdning.
+   ===================================================================== */
+(function(){
+  var LS_MALLAR = "ds_mallar_v1", LS_UTKAST = "ds_utkast_v1", LS_AKTIV = "ds_aktiv_mall";
+  function $(id){ return document.getElementById(id); }
+  function loadCustom(){ try { return JSON.parse(localStorage.getItem(LS_MALLAR) || "[]"); } catch(e){ return []; } }
+  function saveCustom(list){ localStorage.setItem(LS_MALLAR, JSON.stringify(list)); }
+  function loadDrafts(){ try { return JSON.parse(localStorage.getItem(LS_UTKAST) || "{}"); } catch(e){ return {}; } }
+  function saveDrafts(d){ localStorage.setItem(LS_UTKAST, JSON.stringify(d)); }
+
+  var custom = loadCustom();
+  var currentId = localStorage.getItem(LS_AKTIV) || BUILTIN_TEMPLATES[0].id;
+  function allTemplates(){ return BUILTIN_TEMPLATES.concat(custom); }
+  function currentTemplate(){ var t = allTemplates().filter(function(x){ return x.id === currentId; })[0]; return t || BUILTIN_TEMPLATES[0]; }
+  function setStatus(msg, cls){ var s = $("status"); s.textContent = msg; s.className = cls || ""; }
+
+  function renderSelect(){
+    var sel = $("mallval");
+    sel.innerHTML = "";
+    allTemplates().forEach(function(t){
+      var o = document.createElement("option");
+      o.value = t.id; o.textContent = t.name;
+      sel.appendChild(o);
+    });
+    sel.value = currentId;
+  }
+
+  function renderForm(){
+    var t = currentTemplate();
+    $("infoText").textContent = t.info || "";
+    $("infoBox").style.display = t.info ? "" : "none";
+    var form = $("form");
+    form.innerHTML = "";
+    var h = document.createElement("h2");
+    h.className = "doc-title";
+    h.textContent = t.title || "Anmälan";
+    form.appendChild(h);
+    var drafts = loadDrafts()[t.id] || {};
+    (t.blocks || []).forEach(function(block){
+      if (block.type === "heading"){
+        var s = document.createElement("h3");
+        s.className = "section";
+        s.textContent = block.text || "";
+        form.appendChild(s);
+        return;
+      }
+      if (block.type !== "table") return;
+      var table = document.createElement("table");
+      table.className = "doc";
+      var cols = block.columns || [];
+      block.rows.forEach(function(row){
+        var tr = document.createElement("tr");
+        row.forEach(function(cell, i){
+          var td = document.createElement("td");
+          if (cols[i]) td.style.width = (cols[i] * 100) + "%";
+          if (cell.label){
+            var label = document.createElement("label");
+            label.className = "flabel";
+            label.textContent = cell.label;
+            if (cell.required){
+              var r = document.createElement("span");
+              r.className = "req"; r.textContent = " *";
+              label.appendChild(r);
+            }
+            td.appendChild(label);
+          }
+          var input;
+          var val = cell.readonly ? (cell.prefill || "")
+                  : (drafts[cell.key] != null ? drafts[cell.key] : (cell.prefill || ""));
+          if (cell.type === "textarea"){
+            input = document.createElement("textarea");
+            input.rows = cell.minRows || 3;
+          } else {
+            input = document.createElement("input");
+            input.type = cell.type || "text";
+          }
+          input.value = val;
+          if (cell.key) input.dataset.key = cell.key;
+          if (cell.readonly) input.readOnly = true;
+          if (cell.placeholder) input.placeholder = cell.placeholder;
+          if (cell.required) input.required = true;
+          td.appendChild(input);
+          if (cell.hint){
+            var hn = document.createElement("div");
+            hn.className = "hint"; hn.textContent = cell.hint;
+            td.appendChild(hn);
+          }
+          tr.appendChild(td);
+        });
+        table.appendChild(tr);
+      });
+      form.appendChild(table);
+    });
+    form.querySelectorAll("[data-key]").forEach(function(inp){
+      inp.addEventListener("input", function(){
+        var d = loadDrafts();
+        var t = currentTemplate();
+        d[t.id] = d[t.id] || {};
+        d[t.id][inp.dataset.key] = inp.value;
+        saveDrafts(d);
+        var td = inp.closest("td");
+        if (td) td.classList.remove("missing");
+      });
+    });
+  }
+
+  function collectValues(){
+    var vals = {};
+    document.querySelectorAll("#form [data-key]").forEach(function(inp){ vals[inp.dataset.key] = inp.value; });
+    return vals;
+  }
+  function validateTemplateDef(t){
+    if (!t || typeof t !== "object") throw new Error("Ogiltig JSON.");
+    if (!t.name) throw new Error('Mallen saknar "name".');
+    if (!t.title) throw new Error('Mallen saknar "title".');
+    if (!Array.isArray(t.blocks)) throw new Error('Mallen saknar "blocks" (lista).');
+    t.blocks.forEach(function(b){
+      if (b.type === "table" && !Array.isArray(b.rows)) throw new Error('Tabellblock saknar "rows".');
+    });
+  }
+  function makePdf(){
+    var t = currentTemplate();
+    var vals = collectValues();
+    var missing = [];
+    (t.blocks || []).forEach(function(b){
+      if (b.type !== "table") return;
+      b.rows.forEach(function(row){
+        row.forEach(function(cell){
+          if (cell.required && !String(vals[cell.key] || "").trim()) missing.push(cell.label || cell.key);
+        });
+      });
+    });
+    document.querySelectorAll("#form td.missing").forEach(function(td){ td.classList.remove("missing"); });
+    if (missing.length){
+      (t.blocks || []).forEach(function(b){
+        if (b.type !== "table") return;
+        b.rows.forEach(function(row){
+          row.forEach(function(cell){
+            if (cell.required && !String(vals[cell.key] || "").trim()){
+              var inp = document.querySelector('#form [data-key="' + cell.key + '"]');
+              if (inp && inp.closest("td")) inp.closest("td").classList.add("missing");
+            }
+          });
+        });
+      });
+      setStatus("Fyll i obligatoriska fält (markerade med *): " + missing.join(", "), "err");
+      return null;
+    }
+    var bytes = buildPDF(t, vals);
+    var name = fileNameFor(t, vals);
+    setStatus("PDF skapad: " + name + " (" + bytes.length + " byte)", "ok");
+    return { bytes: bytes, name: name };
+  }
+  function downloadBlob(bytes, name, type){
+    var blob = new Blob([bytes], { type: type });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 5000);
+  }
+
+  $("btnPdf").addEventListener("click", function(){
+    var r = makePdf();
+    if (r) downloadBlob(r.bytes, r.name, "application/pdf");
+  });
+  $("btnPreview").addEventListener("click", function(){
+    var r = makePdf();
+    if (r) window.open(URL.createObjectURL(new Blob([r.bytes], { type: "application/pdf" })), "_blank");
+  });
+  $("btnClear").addEventListener("click", function(){
+    var d = loadDrafts();
+    d[currentId] = {};
+    saveDrafts(d);
+    renderForm();
+    setStatus("Formuläret har rensats.", "ok");
+  });
+  $("mallval").addEventListener("change", function(e){
+    currentId = e.target.value;
+    localStorage.setItem(LS_AKTIV, currentId);
+    renderForm();
+    setStatus("Aktiv mall: " + currentTemplate().name, "");
+  });
+  $("btnImport").addEventListener("click", function(){ $("fileImport").click(); });
+  $("fileImport").addEventListener("change", function(e){
+    var f = e.target.files[0];
+    if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function(){
+      try {
+        var t = JSON.parse(rd.result);
+        validateTemplateDef(t);
+        t.id = "custom-" + Date.now();
+        custom.push(t);
+        saveCustom(custom);
+        currentId = t.id;
+        localStorage.setItem(LS_AKTIV, currentId);
+        renderSelect();
+        renderForm();
+        setStatus("Mall importerad: " + t.name, "ok");
+      } catch (err) {
+        setStatus("Kunde inte läsa mallen: " + err.message, "err");
+      }
+    };
+    rd.readAsText(f);
+    e.target.value = "";
+  });
+  $("btnExport").addEventListener("click", function(){
+    var t = currentTemplate();
+    downloadBlob(new TextEncoder().encode(JSON.stringify(t, null, 2)), (t.id || "mall") + ".mall.json", "application/json");
+    setStatus("Mall exporterad som JSON.", "ok");
+  });
+  $("btnDelete").addEventListener("click", function(){
+    var t = currentTemplate();
+    if (BUILTIN_TEMPLATES.some(function(b){ return b.id === t.id; })){
+      setStatus("Inbyggda mallar kan inte tas bort – importera en egen istället.", "err");
+      return;
+    }
+    if (!confirm('Ta bort mallen "' + t.name + '"?')) return;
+    custom = custom.filter(function(c){ return c.id !== t.id; });
+    saveCustom(custom);
+    currentId = BUILTIN_TEMPLATES[0].id;
+    localStorage.setItem(LS_AKTIV, currentId);
+    renderSelect();
+    renderForm();
+    setStatus("Mall borttagen.", "ok");
+  });
+
+  renderSelect();
+  renderForm();
+  setStatus("Aktiv mall: " + currentTemplate().name, "");
+})();
+</script>
+</body>
+</html>
