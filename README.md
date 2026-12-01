@@ -1,40 +1,52 @@
 # Drifstorningsprogram
 
-Offline-verktyg för **anmälan om driftstörning** (Uppvidinge kommun, Samhällsserviceförvaltningen).
+Offline-verktyg för **anmälan om driftstörning** som följer den godkända Word-mallen
+(`Anmälan om driftstörning mall.docx`, Uppvidinge kommun, Samhällsserviceförvaltningen) **exakt**.
 
 ## Användning
 
-1. Ladda ner `driftstorning-anmalan.html` och öppna den i en webbläsare (dubbelklicka). Ingen internetanslutning behövs – allt (formulär, mallar och PDF-generator) är inbäddat i filen.
-2. Välj mall i rullgardinsmenyn (originalmallen från Word eller den generella mallen).
-3. Fyll i formuläret. Utkastet sparas automatiskt i webbläsaren.
-4. Klicka **Ladda ner PDF**. Filen döps automatiskt enligt mallens regel: anläggningens namn + datum, t.ex. `anmalan-om-driftstorning_aseda-skola-pannrum_20260311.pdf`.
-5. Maila PDF:en till tekniska.avdelningen@uppvidinge.se och döp även mailet till anläggningens namn och datum.
+1. Ladda ner `driftstorning-anmalan.html` och öppna den i en webbläsare (dubbelklicka). Ingen internetanslutning behövs – allt (formulär, mall, logotyp och PDF-generator) är inbäddat i filen.
+2. Fyll i formuläret. Utkastet sparas automatiskt i webbläsaren.
+3. Klicka **Ladda ner PDF**. Filen döps automatiskt enligt mallens regel – anläggningens namn och datum, t.ex. `aseda-skola_20260311.pdf`.
+4. Maila PDF:en till tekniska.avdelningen@uppvidinge.se och döp även mailet till anläggningens namn och datum (samma regel står i notisen i mallen).
 
-## Byta eller lägga till mall
+## Vad PDF:en innehåller (samma som mallen)
 
-- **Byt mall:** välj i rullgardinsmenyn högst upp.
-- **Egen mall:** klicka *Exportera mall som JSON* för att se formatet, redigera, och importera sedan via *Importera mall (JSON)…*. Egna mallar sparas lokalt i webbläsaren och kan tas bort igen.
+- Sidhuvud med Uppvidinge kommuns logotyp och `Datum <dagens datum>` högerställt
+- Titel: **Anmälan om driftstörning**
+- Huvudtabell (2 kolumner): Verksamhetsutövare (förifylld: *Uppvidinge kommun, Samhällsserviceförvaltningen*), Anläggningens, Kontaktperson och uppgiftslämnare, Datum och klockslag för störningen/incidenten, e-post, Telefon
+- Rubrik: **Beskrivning av driftstörningen** följt av tabell med raderna: (beskrivning), Orsak, Första insats för att begränsa skada eller olägenhet för människors hälsa och miljö, Eventuell skada orsakad av driftstörningen, Förslag på åtgärd förebyggande/korrigerande, När kommer åtgärd att vara genomförd, Ansvarig för åtgärden
+- Notisen ”Glöm inte att gå in på Arkiv…” längst ner, ordagrant
+- Grön sidfot med `uppvidinge.se / info@uppvidinge.se / 0474-470 00`
+
+## Byta till en annan godkänd mall
+
+Den enda inbyggda mallen är den godkända originalmallen. En annan godkänd mall kan importeras som JSON
+(knappen *Importera annan godkänd mall (JSON)…*; formatet visas av *Exportera mall som JSON*).
+Importerade mallar sparas lokalt i webbläsaren och kan tas bort igen. Originalmallen kan inte tas bort.
 
 ## Mallformat (JSON)
 
 ```json
 {
   "id": "min-mall",
-  "name": "Min mall",
+  "name": "Min godkända mall",
   "title": "Anmälan om driftstörning",
-  "info": "Valfri informationstext över formuläret",
-  "footer": "Text i sidfoten på varje PDF-sida",
-  "fileName": "anmalan_{anlaggning}_{datum}",
+  "logo": "base64-jpeg (valfritt)",
+  "headerDate": true,
+  "footerBar": { "color": [0.412, 0.573, 0.345], "text": "sidfot" },
+  "fileName": "{anlaggning}_{datum}",
   "blocks": [
-    { "type": "table", "columns": [0.55, 0.45], "rows": [
-      [ { "label": "Anläggningens namn", "key": "anlaggning", "type": "text", "required": true } ]
+    { "type": "table", "columns": [0.58, 0.42], "rows": [
+      [ { "label": "Anläggningens", "key": "anlaggning", "type": "text" } ]
     ]},
     { "type": "heading", "text": "Beskrivning av driftstörningen" },
     { "type": "table", "columns": [1], "rows": [
-      [ { "key": "beskrivning", "type": "textarea", "minRows": 6 } ]
-    ]}
+      [ { "key": "beskrivning", "type": "textarea", "minRows": 8 } ]
+    ]},
+    { "type": "note", "runs": [ { "text": "Glöm inte", "bold": true }, { "text": " …" } ] }
   ]
 }
 ```
 
-Fälttyper: `text`, `textarea`, `email`, `tel`, `date`, `datetime-local`. `prefill` förifyller ett fält, `readonly` gör det låst (t.ex. förifylld verksamhetsutövare).
+Fälttyper: `text`, `textarea`. `prefill` förifyller ett fält, `readonly` låser det, `minHeightPt` sätter minsta radhöjd i PDF:en.
