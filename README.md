@@ -19,11 +19,16 @@ Offline-verktyg för **anmälan om driftstörning** som följer den godkända Wo
 - Notisen ”Glöm inte att gå in på Arkiv…” längst ner, ordagrant
 - Grön sidfot med `uppvidinge.se / info@uppvidinge.se / 0474-470 00`
 
-## Byta till en annan godkänd mall
+## Byta till en annan godkänd mall – direkt i sidan
 
-Den enda inbyggda mallen är den godkända originalmallen. En annan godkänd mall kan importeras som JSON
-(knappen *Importera annan godkänd mall (JSON)…*; formatet visas av *Exportera mall som JSON*).
-Importerade mallar sparas lokalt i webbläsaren och kan tas bort igen. Originalmallen kan inte tas bort.
+Den enda inbyggda mallen är den godkända originalmallen. Nya godkända mallar sköts **direkt i sidan**, ingen filuppladdning behövs:
+
+1. Klicka **Hantera mallar direkt i sidan…** – redigeraren öppnas förifylld med aktiv mall (JSON).
+2. Klistra in eller redigera mall-JSON (formatet visas av *Exportera mall som JSON*).
+3. **Kontrollera JSON** validerar, **Spara som ny mall** sparar den i webbläsaren (localStorage) och aktiverar den direkt.
+4. Välj en importerad mall i rullgardinen och använd **Uppdatera vald importerad mall** för att ändra den.
+
+Som komplement går det också att importera en mall från JSON-fil (*Importera mall från fil*). Importerade mallar sparas lokalt i webbläsaren, syns i rullgardinen direkt och kan tas bort igen. Den godkända originalmallen kan inte ändras eller tas bort.
 
 ## Mallformat (JSON)
 

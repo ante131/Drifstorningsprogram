@@ -50,12 +50,23 @@
     <button id="btnPdf" type="button">Ladda ner PDF</button>
     <button id="btnPreview" type="button" class="secondary">Förhandsgranska PDF</button>
     <button id="btnClear" type="button" class="secondary">Rensa formulär</button>
-    <button id="btnImport" type="button" class="secondary">Importera annan godkänd mall (JSON)…</button>
+    <button id="btnImport" type="button" class="secondary">Importera mall från fil (JSON)…</button>
+    <button id="btnEditMall" type="button" class="secondary">Hantera mallar direkt i sidan…</button>
     <button id="btnExport" type="button" class="secondary">Exportera mall som JSON</button>
     <button id="btnDelete" type="button" class="danger">Ta bort vald importerad mall</button>
     <input type="file" id="fileImport" accept=".json,application/json" style="display:none">
   </div>
-  <p class="help">Den enda inbyggda mallen är den godkända originalmallen. Vill du använda en annan godkänd mall importerar du den som JSON (formatet visas av "Exportera mall som JSON"). Utkast sparas automatiskt i webbläsaren. Varje PDF får ett unikt klockslag i filnamnet (t.ex. <em>aseda-skola_20260311_143022.pdf</em>) så att nedladdningar aldrig krockar i cache.</p>
+  <p class="help">Den enda inbyggda mallen är den godkända originalmallen. Nya godkända mallar hanteras direkt i sidan via "Hantera mallar direkt i sidan…" (eller importeras från JSON-fil). Mallar sparas lokalt i webbläsaren. Utkast sparas automatiskt per mall. Varje PDF får ett unikt klockslag i filnamnet (t.ex. <em>aseda-skola_20260311_143022.pdf</em>) så att nedladdningar aldrig krockar i cache.</p>
+  <div id="mallEditor" style="display:none; background:#fff; border:1px solid #d5dbe3; border-radius:8px; padding:12px; margin-bottom:12px;">
+    <div style="font-weight:600; font-size:13px; margin-bottom:6px;">Mallredigerare – redigera eller klistra in mall-JSON direkt här (ingen filuppladdning behövs)</div>
+    <textarea id="mallJson" rows="18" spellcheck="false" style="width:100%; font-family:Consolas,'Courier New',monospace; font-size:12px; border:1px solid #c3ccd6; border-radius:6px; padding:8px;"></textarea>
+    <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
+      <button id="btnSaveNew" type="button" class="secondary">Spara som ny mall</button>
+      <button id="btnUpdateMall" type="button" class="secondary">Uppdatera vald importerad mall</button>
+      <button id="btnValidateMall" type="button" class="secondary">Kontrollera JSON</button>
+      <button id="btnCloseEditor" type="button" class="secondary">Stäng</button>
+    </div>
+  </div>
   <div id="status"></div>
   <form id="form" autocomplete="off"></form>
   <footer>Alla uppgifter sparas bara lokalt i din webbläsare. Ingen data skickas någonstans.</footer>
@@ -633,6 +644,48 @@ function fileNameFor(template, values){
     };
     rd.readAsText(f);
     e.target.value = "";
+  });
+  $("btnEditMall").addEventListener("click", function(){
+    var ed = $("mallEditor");
+    if (ed.style.display === "none"){
+      $("mallJson").value = JSON.stringify(currentTemplate(), null, 2);
+      ed.style.display = "";
+      setStatus("Redigerar mall: " + currentTemplate().name + " – ändra JSON och spara.", "");
+    } else ed.style.display = "none";
+  });
+  $("btnCloseEditor").addEventListener("click", function(){ $("mallEditor").style.display = "none"; });
+  $("btnValidateMall").addEventListener("click", function(){
+    try { validateTemplateDef(JSON.parse($("mallJson").value)); setStatus("JSON är giltigt.", "ok"); }
+    catch (err) { setStatus("Ogiltig mall: " + err.message, "err"); }
+  });
+  $("btnSaveNew").addEventListener("click", function(){
+    try {
+      var t = JSON.parse($("mallJson").value);
+      validateTemplateDef(t);
+      t.id = "custom-" + Date.now();
+      custom.push(t);
+      saveCustom(custom);
+      currentId = t.id;
+      localStorage.setItem(LS_AKTIV, currentId);
+      renderSelect(); renderForm();
+      setStatus("Ny mall sparad i webbläsaren och aktiverad: " + t.name, "ok");
+    } catch (err) { setStatus("Kunde inte spara: " + err.message, "err"); }
+  });
+  $("btnUpdateMall").addEventListener("click", function(){
+    var cur = currentTemplate();
+    if (BUILTIN_TEMPLATES.some(function(b){ return b.id === cur.id; })){
+      setStatus("Den godkända originalmallen kan inte ändras – använd 'Spara som ny mall'.", "err");
+      return;
+    }
+    try {
+      var t = JSON.parse($("mallJson").value);
+      validateTemplateDef(t);
+      t.id = cur.id;
+      custom = custom.map(function(c){ return c.id === cur.id ? t : c; });
+      saveCustom(custom);
+      renderSelect(); renderForm();
+      setStatus("Mall uppdaterad: " + t.name, "ok");
+    } catch (err) { setStatus("Kunde inte uppdatera: " + err.message, "err"); }
   });
   $("btnExport").addEventListener("click", function(){
     var t = currentTemplate();
